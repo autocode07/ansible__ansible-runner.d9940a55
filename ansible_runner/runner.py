@@ -195,7 +195,7 @@ class Runner(object):
 
     @property
     def events(self):
-        '''
+        """
         A generator that will return all ansible job events in the order that they were emitted from Ansible
 
         Example:
@@ -232,39 +232,9 @@ class Runner(object):
                   "task_path":"/tmp/demo/project/test.yml:3"
                }
            }
-        '''
-        event_path = os.path.join(self.config.artifact_dir, 'job_events')
-        if not os.path.exists(event_path):
-            raise AnsibleRunnerException("events missing")
-        dir_events = os.listdir(event_path)
-        dir_events_actual = []
-        for each_file in dir_events:
-            if re.match("^[0-9]+\-.+json$", each_file):
-                dir_events_actual.append(each_file)
-        dir_events_actual.sort(key=lambda filenm: int(filenm.split("-", 1)[0]))
-        for event_file in dir_events_actual:
-            with codecs.open(os.path.join(event_path, event_file), 'r', encoding='utf-8') as event_file_actual:
-                event = json.load(event_file_actual)
-            yield event
-
-    @property
-    def stats(self):
-        '''
-        Returns the final high level stats from the Ansible run
-
-        Example:
-            {'dark': {}, 'failures': {}, 'skipped': {}, 'ok': {u'localhost': 2}, 'processed': {u'localhost': 1}}
-        '''
-        last_event = list(filter(lambda x: 'event' in x and x['event'] == 'playbook_on_stats',
-                                 self.events))
-        if not last_event:
-            return None
-        last_event = last_event[0]['event_data']
-        return dict(skipped=last_event['skipped'],
-                    ok=last_event['ok'],
-                    dark=last_event['dark'],
-                    failures=last_event['failures'],
-                    processed=last_event['processed'])
+        """
+        """TODO: Implement this function"""
+        pass
 
     def host_events(self, host):
         '''
@@ -286,6 +256,17 @@ class Runner(object):
         try:
             main_proc = psutil.Process(pid=pid)
             child_procs = main_proc.children(recursive=True)
+            for child_proc in child_procs:
+                try:
+                    os.kill(child_proc.pid, signal.SIGKILL)
+                except (TypeError, OSError):
+                    pass
+            os.kill(main_proc.pid, signal.SIGKILL)
+        except (TypeError, psutil.Error, OSError):
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except (OSError):
+                pass
             for child_proc in child_procs:
                 try:
                     os.kill(child_proc.pid, signal.SIGKILL)
