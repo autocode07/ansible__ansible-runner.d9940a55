@@ -19,7 +19,7 @@ from .exceptions import CallbackError, AnsibleRunnerException
 from ansible_runner.output import debug
 
 
-class Runner(object):
+class Runner():
 
     def __init__(self, config, cancel_callback=None, remove_partials=True,
                  event_handler=None, finished_callback=None, status_handler=None):
@@ -195,7 +195,7 @@ class Runner(object):
 
     @property
     def events(self):
-        '''
+        """
         A generator that will return all ansible job events in the order that they were emitted from Ansible
 
         Example:
@@ -232,20 +232,9 @@ class Runner(object):
                   "task_path":"/tmp/demo/project/test.yml:3"
                }
            }
-        '''
-        event_path = os.path.join(self.config.artifact_dir, 'job_events')
-        if not os.path.exists(event_path):
-            raise AnsibleRunnerException("events missing")
-        dir_events = os.listdir(event_path)
-        dir_events_actual = []
-        for each_file in dir_events:
-            if re.match("^[0-9]+\-.+json$", each_file):
-                dir_events_actual.append(each_file)
-        dir_events_actual.sort(key=lambda filenm: int(filenm.split("-", 1)[0]))
-        for event_file in dir_events_actual:
-            with codecs.open(os.path.join(event_path, event_file), 'r', encoding='utf-8') as event_file_actual:
-                event = json.load(event_file_actual)
-            yield event
+        """
+        """TODO: Implement this function"""
+        pass
 
     @property
     def stats(self):
@@ -286,6 +275,17 @@ class Runner(object):
         try:
             main_proc = psutil.Process(pid=pid)
             child_procs = main_proc.children(recursive=True)
+            for child_proc in child_procs:
+                try:
+                    os.kill(child_proc.pid, signal.SIGKILL)
+                except (TypeError, OSError):
+                    pass
+            os.kill(main_proc.pid, signal.SIGKILL)
+        except (TypeError, psutil.Error, OSError):
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except (OSError):
+                pass
             for child_proc in child_procs:
                 try:
                     os.kill(child_proc.pid, signal.SIGKILL)
