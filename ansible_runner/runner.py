@@ -195,7 +195,7 @@ class Runner(object):
 
     @property
     def events(self):
-        '''
+        """
         A generator that will return all ansible job events in the order that they were emitted from Ansible
 
         Example:
@@ -232,20 +232,35 @@ class Runner(object):
                   "task_path":"/tmp/demo/project/test.yml:3"
                }
            }
-        '''
-        event_path = os.path.join(self.config.artifact_dir, 'job_events')
-        if not os.path.exists(event_path):
-            raise AnsibleRunnerException("events missing")
-        dir_events = os.listdir(event_path)
-        dir_events_actual = []
-        for each_file in dir_events:
-            if re.match("^[0-9]+\-.+json$", each_file):
-                dir_events_actual.append(each_file)
-        dir_events_actual.sort(key=lambda filenm: int(filenm.split("-", 1)[0]))
-        for event_file in dir_events_actual:
-            with codecs.open(os.path.join(event_path, event_file), 'r', encoding='utf-8') as event_file_actual:
-                event = json.load(event_file_actual)
-            yield event
+        """
+        events_dir = os.path.join(self.config.artifact_dir, 'job_events')
+    
+        if not os.path.exists(events_dir):
+            return
+    
+        # Get all event files, excluding partial files
+        event_files = []
+        for filename in os.listdir(events_dir):
+            if filename.endswith('.json') and not filename.endswith('-partial.json'):
+                # Extract counter from filename (format: {counter}-{uuid}.json)
+                match = re.match(r'(\d+)-.*\.json$', filename)
+                if match:
+                    counter = int(match.group(1))
+                    event_files.append((counter, filename))
+    
+        # Sort by counter to maintain order
+        event_files.sort(key=lambda x: x[0])
+    
+        # Load and yield each event
+        for counter, filename in event_files:
+            filepath = os.path.join(events_dir, filename)
+            try:
+                with codecs.open(filepath, 'r', encoding='utf-8') as f:
+                    event_data = json.load(f)
+                    yield event_data
+            except (IOError, ValueError):
+                # Skip files that can't be read or parsed
+                continue
 
     @property
     def stats(self):
